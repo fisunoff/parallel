@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="parallel/parallel.vcxproj" Id="6a0c4835-ee2f-4db5-897f-9736e4a86f0e" />
+</Solution>
