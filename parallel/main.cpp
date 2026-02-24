@@ -2,360 +2,433 @@
 #include <sstream>
 #include <iomanip>
 #include <vector>
+#include <map>
 #include <omp.h>
+#include "mpi.h"
 #include <locale>
 #include <Windows.h>
 
 using namespace std;
 
 
-void task2() {
-    int i = 4;
-    omp_set_num_threads(i);
-#pragma omp parallel
-    {
-#pragma omp critical
-        {
-            cout << "Hello World!" << endl;
-        }
-    }
-    cout << "------------------------" << endl << endl;
-}
 
-void task3() {
-    int k;
-    cout << "Введите количество нитей: ";
-    cin >> k;
-    omp_set_num_threads(k);
-#pragma omp parallel
-    {
-        int tid = omp_get_thread_num();
-        if (tid % 2 == 0)
-            cout << "I am " << tid << " thread from " << k << " threads!\n";
-    }
-}
-
-void task4() {
-    int k = 0;
-    cout << "Введите количество нитей: ";
-    cin >> k;
+int task15(int argc, char* argv[]) {
+    MPI_Init(&argc, &argv);
     int rank;
-#pragma omp parallel private (rank) num_threads(k)
-    //#pragma omp parallel num_threads(k)
-    {
-        rank = omp_get_thread_num();
-        Sleep(100);
-        printf("I am %d thread.\n", rank);
-    }
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    int size_k;
+    MPI_Comm_size(MPI_COMM_WORLD, &size_k);
+    cout << "I am " << rank << " process from " << size_k << " processes" << endl;
+    MPI_Finalize();
+    return 0;
 }
 
-void task5() {
+void task16(int argc, char* argv[]) {
+	MPI_Init(&argc, &argv);
+    int rank, size;
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    MPI_Comm_size(MPI_COMM_WORLD, &size);
+    if (rank == 0) {
+        printf("%d processes.\n", size);
+    }
+    else if (rank % 2 == 0) {
+        printf("I am %d process: SECOND!\n", rank);
+    }
+    else {
+        printf("I am %d process: FIRST!\n", rank);
+    }
+    MPI_Finalize();
+}
+
+void task17(int argc, char* argv[]) {
+    MPI_Init(&argc, &argv);
+    int rank;
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    int buf;
+    if (rank == 0) {
+        buf = 45;
+        MPI_Send(&buf, 1, MPI_INT, 1, 0, MPI_COMM_WORLD);
+    }
+    else if (rank == 1) {
+        MPI_Recv(&buf, 1, MPI_INT, 0, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+        printf("receive message '%d'\n", buf);
+    }
+    MPI_Finalize();
+}
+
+void task18(int argc, char* argv[]) {
+    MPI_Init(&argc, &argv);
+    int rank;
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    int size;
+    MPI_Comm_size(MPI_COMM_WORLD, &size);
+    const int message = rank;
+    int nextRank = rank + 1;
+    if (nextRank >= size) {
+        nextRank = 0;
+    }
+    MPI_Send(&message, 1, MPI_INT, nextRank, 0, MPI_COMM_WORLD);
+    int prevRank = rank - 1;
+    if (prevRank < 0) {
+        prevRank = size - 1;
+    }
+    int receivedMessage;
+    MPI_Recv(&receivedMessage, 1, MPI_INT, prevRank, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+    cout << "[" << rank << "]: received message: " << receivedMessage << "\n";
+    MPI_Finalize();
+}
+
+void task19(int argc, char* argv[]) {
+    MPI_Init(&argc, &argv);
+    int rank, size;
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    MPI_Comm_size(MPI_COMM_WORLD, &size);
+    int buf = rank;
+    if (rank == 0) {
+        for (int src = 1; src < size; src++) {
+            MPI_Recv(&buf, 1, MPI_INT, src, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+            printf("receive message '%d'\n", buf);
+        }
+    }
+    else {
+        MPI_Send(&buf, 1, MPI_INT, 0, 0, MPI_COMM_WORLD);
+    }
+    MPI_Finalize();
+}
+
+void task20(int argc, char* argv[]) {
+    MPI_Init(&argc, &argv);
+    int rank;
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    int buf = 45;
+    MPI_Request request;
+    if (rank == 0) {
+        MPI_Isend(&buf, 1, MPI_INT, 1, 0, MPI_COMM_WORLD, &request);
+    }
+    else if (rank == 1) {
+        MPI_Irecv(&buf, 1, MPI_INT, 0, 0, MPI_COMM_WORLD, &request);
+        MPI_Wait(&request, MPI_STATUS_IGNORE);
+        printf("receive message '%d'\n", buf);
+    }
+    MPI_Finalize();
+}
+
+void task21(int argc, char* argv[]) {
+    MPI_Init(&argc, &argv);
+    int rank, size;
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    MPI_Comm_size(MPI_COMM_WORLD, &size);
+    int buf = rank;
+    int next = (rank + 1) % size;
+    int prev = (rank - 1 + size) % size;
+    MPI_Request send_request, recv_request;
+    MPI_Isend(&buf, 1, MPI_INT, next, 0, MPI_COMM_WORLD, &send_request);
+    MPI_Irecv(&buf, 1, MPI_INT, prev, 0, MPI_COMM_WORLD, &recv_request);
+    MPI_Wait(&send_request, MPI_STATUS_IGNORE);
+    MPI_Wait(&recv_request, MPI_STATUS_IGNORE);
+    printf("[%d]: receive message '%d'\n", rank, buf);
+    MPI_Finalize();
+}
+
+void task22(int argc, char* argv[]) {
+    MPI_Init(&argc, &argv);
+    MPI_Request request;
+    int rank, size;
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    MPI_Comm_size(MPI_COMM_WORLD, &size);
+    for (int i = 0; i < size; i++) {
+        if (i == rank) { continue; }
+        int message = rank;
+        MPI_Isend(&message, 1, MPI_INT, i, 0, MPI_COMM_WORLD, &request);
+        int receivedMessage;
+        MPI_Irecv(&receivedMessage, 1, MPI_INT, i, 0, MPI_COMM_WORLD, &request);
+        MPI_Wait(&request, MPI_STATUS_IGNORE);
+        cout << "[" << rank << "]: received message '" << receivedMessage << "' from " << i << "\n";
+    }
+    MPI_Finalize();
+}
+
+void task23(int argc, char* argv[]) {
+    int rank, size;
+    const int MAX_LEN = 100;
+    char buf[MAX_LEN] = { 0 };
     int n = 0;
-    int sum = 0;
-    int k = 2;
-    while (n <= 1) {
-        cout << "Введите количество чисел N (>1): ";
+
+    MPI_Init(&argc, &argv);
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    MPI_Comm_size(MPI_COMM_WORLD, &size);
+
+    if (rank == 0) {
+        cout << "Number: ";
         cin >> n;
-        if (cin.fail()) {
-            cin.clear();
-            cout << "Вы ввели не число!" << endl;
-        }
+        cout << "String: ";
+        cin >> buf;
     }
-#pragma omp parallel num_threads(k) reduction(+:sum)
-    {
-        int thread_id = omp_get_thread_num();
-        int partial_sum = 0;
-        if (thread_id == 0) {
-            for (int i = 1; i <= n / 2; i++) {
-                partial_sum += i;
+
+    MPI_Bcast(&n, 1, MPI_INT, 0, MPI_COMM_WORLD);
+    MPI_Bcast(buf, n, MPI_CHAR, 0, MPI_COMM_WORLD);
+
+    // Создаем массив для всех букв алфавита
+    int local_counts[26] = { 0 };
+
+    for (int i = 0; i < n; i++) {
+        char current_char = buf[i];
+        if (current_char >= 'a' && current_char <= 'z') {
+            if ((current_char - 'a') % size == rank) {
+                local_counts[current_char - 'a']++;
             }
         }
-        else {
+    }
 
-            for (int i = n / 2 + 1; i <= n; i++) {
-                partial_sum += i;
+    if (rank == 0) {
+        int global_counts[26] = { 0 };
+
+        // Суммируем результаты от всех процессов
+        for (int i = 0; i < 26; i++) {
+            global_counts[i] = local_counts[i];
+        }
+
+        for (int proc = 1; proc < size; proc++) {
+            int proc_counts[26];
+            MPI_Recv(proc_counts, 26, MPI_INT, proc, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+
+            for (int i = 0; i < 26; i++) {
+                global_counts[i] += proc_counts[i];
             }
         }
-        printf("[%d]: Sum = %d\n", thread_id, partial_sum);
-        sum += partial_sum;
+
+        // Выводим результаты
+        cout << "Results:" << endl;
+        for (int i = 0; i < 26; i++) {
+            if (global_counts[i] > 0) {
+                cout << char('a' + i) << " = " << global_counts[i] << endl;
+            }
+        }
     }
-    printf("Sum = %d\n", sum);
+    else {
+        MPI_Send(local_counts, 26, MPI_INT, 0, 0, MPI_COMM_WORLD);
+    }
+
+    MPI_Finalize();
 }
 
-void task6() {
-    int k, N;
-
-    // Ввод количества нитей и числа N
-    std::cout << "Введите k (количество нитей) и N (количество чисел): ";
-    if (!(std::cin >> k >> N)) {
-        return;
+void task24(int argc, char* argv[]) {
+    MPI_Init(&argc, &argv);
+    int rank, size;
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    MPI_Comm_size(MPI_COMM_WORLD, &size);
+    int N;
+    if (rank == 0) {
+        cout << "accuracy of calculations: ";
+        scanf_s("%d", &N);
     }
-
-    long long total_sum = 0;
-
-#pragma omp parallel num_threads(k)
-    {
-        long long partial_sum = 0;
-        int thread_num = omp_get_thread_num();
-
-#pragma omp for
-        for (int i = 1; i <= N; ++i) {
-            partial_sum += i;
-        }
-
-#pragma omp critical
-        {
-            std::cout << "[" << thread_num << "]: Sum = " << partial_sum << std::endl;
-        }
-
-#pragma omp atomic
-        total_sum += partial_sum;
-    }
-
-    std::cout << "Sum = " << total_sum << std::endl;
-}
-
-void task7() {
-    int k, N;
-
-    std::cout << "Введите k (количество нитей) и N (количество чисел): ";
-    if (!(std::cin >> k >> N)) {
-        return;
-    }
-
-    long long total_sum = 0;
-
-#pragma omp parallel num_threads(k)
-    {
-        long long partial_sum = 0;
-        int thread_num = omp_get_thread_num();
-
-#pragma omp for schedule(guided, 2)
-        for (int i = 1; i <= N; ++i) {
-            printf("[%d]: calculation of the iteration number %d\n", thread_num, i);
-
-            partial_sum += i;
-        }
-
-#pragma omp critical
-        {
-            std::cout << "[" << thread_num << "]: Sum = " << partial_sum << std::endl;
-        }
-
-#pragma omp atomic
-        total_sum += partial_sum;
-    }
-
-    std::cout << "Sum = " << total_sum << std::endl;
-}
-
-void task8() {
-    long long n = 0;
-    cout << "Enter the calculation precision: ";
-    cin >> n;
-    double pi = 0;
-    double step = 1.0 / n;
-    int num_threads = 10;
-#pragma omp parallel for reduction(+:pi)
-    for (long long i = 0; i < n; ++i) {
+    MPI_Bcast(&N, 1, MPI_INT, 0, MPI_COMM_WORLD);
+    double sum = 0.0;
+    double step = 1.0 / N;
+    for (int i = rank; i < N; i += size) {
         double x = (i + 0.5) * step;
-        pi += 4.0 / (1.0 + x * x);
+        sum += 4.0 / (1.0 + x * x);
     }
-    pi = pi * step;
-    cout << "Number pi: " << pi << endl;
+    double pi;
+    MPI_Reduce(&sum, &pi, 1, MPI_DOUBLE, MPI_SUM, 0, MPI_COMM_WORLD);
+    if (rank == 0) {
+        pi *= step;
+        printf("pi = %.8f\n", pi);
+    }
+    MPI_Finalize();
 }
 
-void task9() {
-    int n = 0;
-    while (n <= 1) {
-        cout << "Enter the matrix size (>1): ";
+void task25(int argc, char* argv[]) {
+    MPI_Init(&argc, &argv);
+    int rank, size;
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    MPI_Comm_size(MPI_COMM_WORLD, &size);
+    int n;
+
+    if (rank == 0) {
+        cout << "matrix size: ";
         cin >> n;
-        if (cin.fail()) {
-            cin.clear();
-            cout << "You did not enter a number!" << endl;
-        }
-    }
-    vector<vector<double>> A(n, vector<double>(n));
-    vector<vector<double>> B(n, vector<double>(n));
-    vector<vector<double>> C(n, vector<double>(n, 0.0));
-    cout << "matrix A: " << endl;
-    for (int i = 0; i < n; ++i) {
-        for (int j = 0; j < n; ++j) {
-            cin >> A[i][j];
-        }
-    }
-    cout << "matrix B: " << endl;
-    for (int i = 0; i < n; ++i) {
-        for (int j = 0; j < n; ++j) {
-            cin >> B[i][j];
-        }
     }
 
-#pragma omp parallel for
-    for (int i = 0; i < n; ++i) {
-        for (int j = 0; j < n; ++j) {
-            double sum = 0.0;
-            for (int k = 0; k < n; ++k) {
-                sum += A[i][k] * B[k][j];
+    MPI_Bcast(&n, 1, MPI_INT, 0, MPI_COMM_WORLD);
+
+    // Вычисляем количество строк на процесс
+    int rows_per_proc = n / size;
+    int remainder = n % size;
+
+    // Определяем количество строк для каждого процесса
+    int* sendcounts = new int[size];
+    int* displs = new int[size];
+    int offset = 0;
+
+    for (int i = 0; i < size; i++) {
+        sendcounts[i] = (i < remainder) ? (rows_per_proc + 1) * n : rows_per_proc * n;
+        displs[i] = offset * n;
+        offset += (i < remainder) ? (rows_per_proc + 1) : rows_per_proc;
+    }
+
+    // Количество строк для текущего процесса
+    int local_rows = (rank < remainder) ? (rows_per_proc + 1) : rows_per_proc;
+
+    double* A = NULL, * B = NULL, * C = NULL;
+    double* local_A = new double[local_rows * n];
+    double* local_C = new double[local_rows * n];
+    double* B_all = new double[n * n];
+
+    if (rank == 0) {
+        A = new double[n * n];
+        B = new double[n * n];
+        C = new double[n * n];
+
+        cout << "matrix A: " << endl;
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                cin >> A[i * n + j];
             }
-            C[i][j] = sum;
+        }
+
+        cout << "matrix B: " << endl;
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                cin >> B[i * n + j];
+            }
+        }
+
+        memcpy(B_all, B, n * n * sizeof(double));
+    }
+
+    // Распределяем строки матрицы A
+    MPI_Scatterv(A, sendcounts, displs, MPI_DOUBLE,
+        local_A, local_rows * n, MPI_DOUBLE, 0, MPI_COMM_WORLD);
+
+    // Рассылаем матрицу B всем процессам
+    MPI_Bcast(B_all, n * n, MPI_DOUBLE, 0, MPI_COMM_WORLD);
+
+    // Умножение матриц
+    for (int i = 0; i < local_rows; i++) {
+        for (int j = 0; j < n; j++) {
+            local_C[i * n + j] = 0.0;
+            for (int k = 0; k < n; k++) {
+                local_C[i * n + j] += local_A[i * n + k] * B_all[k * n + j];
+            }
         }
     }
 
-    cout << "Result: " << endl;
-    cout << fixed << setprecision(0);
-    for (int i = 0; i < n; ++i) {
-        for (int j = 0; j < n; ++j) {
-            cout << C[i][j];
-            if (j < n - 1) cout << " ";
+    // Собираем результаты
+    MPI_Gatherv(local_C, local_rows * n, MPI_DOUBLE,
+        C, sendcounts, displs, MPI_DOUBLE, 0, MPI_COMM_WORLD);
+
+    if (rank == 0) {
+        cout << "\nmatrix C:" << endl;
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                cout << C[i * n + j] << " ";
+            }
+            cout << endl;
         }
-        if (i < n - 1) cout << endl;
+
+        delete[] A;
+        delete[] B;
+        delete[] C;
     }
+
+    delete[] local_A;
+    delete[] local_C;
+    delete[] B_all;
+    delete[] sendcounts;
+    delete[] displs;
+
+    MPI_Finalize();
 }
 
-void task10() {
-    int k = 0;
-    while (k <= 0) {
-        cout << "Enter the number of threads (>0): ";
-        cin >> k;
-        if (cin.fail()) {
-            cin.clear();
-            cout << "You did not enter a number!" << endl;
-        }
+void task26(int argc, char* argv[]) {
+    MPI_Init(&argc, &argv);
+    int world_rank, world_size;
+    MPI_Comm_rank(MPI_COMM_WORLD, &world_rank);
+    MPI_Comm_size(MPI_COMM_WORLD, &world_size);
+    int color = (world_rank % 2 == 0) ? 0 : MPI_UNDEFINED;
+    MPI_Comm new_comm;
+    MPI_Comm_split(MPI_COMM_WORLD, color, world_rank, &new_comm);
+    char message[12] = "no"; 
+    if (world_rank == 0) {
+        cout << "Enter message: ";
+        cin >> message;
     }
-    omp_set_num_threads(k);
-#pragma omp parallel
-    {
-        int thread_id = omp_get_thread_num();
-#pragma omp sections
-        {
-#pragma omp section
-            {
-                cout << "[" << thread_id << "] : came in section 1" << endl;
-            }
-#pragma omp section
-            {
-                cout << "[" << thread_id << "] : came in section 2" << endl;
-            }
-#pragma omp section
-            {
-                cout << "[" << thread_id << "] : came in section 3" << endl;
-            }
-        }
-#pragma omp barrier
-        cout << "[" << thread_id << "] : parallel region" << endl;
+    if (new_comm != MPI_COMM_NULL) {
+        MPI_Bcast(message, 12, MPI_CHAR, 0, new_comm);
     }
+    int new_rank = -1, new_size = -1;
+    if (new_comm != MPI_COMM_NULL) {
+        MPI_Comm_rank(new_comm, &new_rank);
+        MPI_Comm_size(new_comm, &new_size);
+    }
+    if (new_comm != MPI_COMM_NULL) {
+        cout << "MPI_COMM_WORLD: " << world_rank << " from " << world_size
+             << ". New comm: " << new_rank << " from " << new_size
+             << ". Message = " << message << endl;
+    }
+    else {
+        cout << "MPI_COMM_WORLD: " << world_rank << " from " << world_size
+             << ". New comm: no from no. Message = no" << endl;
+    }
+    if (new_comm != MPI_COMM_NULL) {
+        MPI_Comm_free(&new_comm);
+    }
+    MPI_Finalize();
 }
 
-void task11() {
-    int n = 0;
-    long long sum = 0;
-    int k = 0;
-    while (k <= 0) {
-        cout << "Enter the number of threads (>0): ";
-        cin >> k;
-        if (cin.fail()) {
-            cin.clear();
-            cout << "You did not enter a number!" << endl;
-        }
-    }
-    while (n <= 1) {
-        cout << "Enter the number of numbers N (>1): ";
+void task31(int argc, char* argv[]) {
+    MPI_Init(&argc, &argv);
+    int rank_mpi, size_mpi;
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank_mpi);
+    MPI_Comm_size(MPI_COMM_WORLD, &size_mpi);
+    int n;
+    if (rank_mpi == 0) {
+        cout << "Enter the number of threads: ";
         cin >> n;
-        if (cin.fail()) {
-            cin.clear();
-            cout << "You did not enter a number!" << endl;
-        }
     }
-    vector<long long> partial_sums(k, 0);
-    omp_set_num_threads(k);
+    MPI_Bcast(&n, 1, MPI_INT, 0, MPI_COMM_WORLD);
+    omp_set_num_threads(n);
 #pragma omp parallel
     {
-        int thread_id = omp_get_thread_num();
-        long long local_sum = 0;
-#pragma omp for
-        for (long long i = 1; i <= n; i++) {
-            local_sum += i;
-        }
-        partial_sums[thread_id] = local_sum;
-        stringstream buffer;
-        buffer << "[" << thread_id << "]: Sum = " << local_sum << endl;
-#pragma omp critical
-        {
-            cout << buffer.str();
-        }
-
-#pragma omp atomic
-        sum += local_sum;
+        int rank_omp = omp_get_thread_num();
+        int size_omp = omp_get_num_threads();
+        printf("I am %d thread from %d process. Number of hybrid threads = %d.\n",
+            rank_omp, rank_mpi, size_omp * size_mpi);
     }
-    cout << "Sum = " << sum << endl;
+    MPI_Finalize();
 }
 
-void task12() {
-    long long n = 0;
-    cout << "Enter the calculation precision:: ";
-    cin >> n;
-    double pi = 0;
-    double step = 1.0 / n;
-#pragma omp parallel
-    {
-        double local_sum = 0.0;
-#pragma omp for
-        for (long long i = 0; i < n; i++) {
-            double x = (i + 0.5) * step;
-            local_sum += 4.0 / (1.0 + x * x);
-        }
-#pragma omp critical
-        {
-            pi += local_sum;
-        }
+void task32(int argc, char* argv[]) {
+    MPI_Init(&argc, &argv);
+    int rank_mpi, size_mpi;
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank_mpi);
+    MPI_Comm_size(MPI_COMM_WORLD, &size_mpi);
+    int N;
+    if (rank_mpi == 0) {
+        cout << "Enter the precision (N): ";
+        cin >> N;
     }
-    pi *= step;
-    cout << fixed << setprecision(8);
-    cout << "Number pi: " << pi << endl;
+    MPI_Bcast(&N, 1, MPI_INT, 0, MPI_COMM_WORLD);
+    double step = 1.0 / N;
+    double sum = 0.0;
+#pragma omp parallel for reduction(+:sum)
+    for (int i = rank_mpi; i < N; i += size_mpi) {
+        double x = (i + 0.5) * step;
+        sum += 4.0 / (1.0 + x * x);
+    }
+    double local_pi = sum * step;
+    double pi;
+    MPI_Reduce(&local_pi, &pi, 1, MPI_DOUBLE, MPI_SUM, 0, MPI_COMM_WORLD);
+    if (rank_mpi == 0) {
+        cout << fixed << setprecision(8) << "pi: " << pi << endl;
+    }
+    MPI_Finalize();
 }
 
-int main() {
+int main(int argc, char* argv[]) {
     setlocale(LC_ALL, ".UTF8");
 
-    int task_number;
-    cout << "Enter task number";
-    cin >> task_number;
-    switch (task_number) {
-    case 2:
-        task2();
-        break;
-    case 3:
-        task3();
-        break;
-    case 4:
-        task4();
-        break;
-    case 5:
-        task5();
-        break;
-    case 6:
-        task6();
-        break;
-    case 7:
-        task7();
-        break;
-    case 8:
-        task8();
-        break;
-    case 9:
-        task9();
-        break;
-    case 10:
-        task10();
-        break;
-    case 11:
-        task11();
-        break;
-    case 12:
-        task12();
-        break;
-    default:
-        cout << "Not found";
-    }
+    task32(argc, argv);
+
 }
